@@ -1,0 +1,136 @@
+# **OWASP Best Practices untuk Proyek Django dengan DRF**
+
+PAda halaman ini, saya akan membahas bagaimana menerapkan standar **OWASP** dalam proyek untuk meningkatkan keamanan aplikasi backend PantauTular.
+
+
+## **📖 Pendahuluan**
+OWASP (**Open Web Application Security Project**) adalah organisasi yang mengembangkan standar keamanan untuk aplikasi web. Dalam proyek ini, kita akan menerapkan beberapa praktik terbaik dari **OWASP Top 10** untuk memastikan aplikasi Django yang kita kembangkan aman dari berbagai ancaman siber.
+
+---
+
+## **🔒 Mencegah Broken Access Control**
+Broken Access Control adalah salah satu risiko terbesar dalam aplikasi web. Kita harus memastikan bahwa hanya pengguna yang berhak yang dapat mengakses data dan fitur tertentu.
+
+### ✅ **Solusi: Gunakan DRF Permissions**
+Gunakan permission classes di Django Rest Framework:
+```python
+from rest_framework.permissions import BasePermission
+
+class IsAdminOrReadOnly(BasePermission):
+    def has_permission(self, request, view):
+        if request.method in ['GET', 'HEAD', 'OPTIONS']:
+            return True
+        return request.user.is_authenticated and request.user.is_staff
+```
+Kemudian, gunakan di **views.py**:
+```python
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.viewsets import ModelViewSet
+from .models import Product
+from .serializers import ProductSerializer
+
+class ProductViewSet(ModelViewSet):
+    queryset = Product.objects.all()
+    serializer_class = ProductSerializer
+    permission_classes = [IsAuthenticated, IsAdminOrReadOnly]
+```
+👉 **Hasil**: Hanya admin yang bisa mengubah data, sementara pengguna biasa hanya bisa membaca. Untuk penerapan langsung pada proyek, dapat melihat implementasi pada pt_backend.
+
+---
+
+## **💉 Mencegah Injection Attacks**
+Injection (SQL Injection, XSS, dan lainnya) dapat menyebabkan kebocoran data atau manipulasi database.
+
+### ✅ **Solusi: Gunakan ORM Django**
+Selalu gunakan ORM Django dan hindari query SQL mentah:
+```python
+# ❌ Jangan lakukan ini (Rentan SQL Injection)
+Product.objects.raw(f"SELECT * FROM product WHERE name = '{user_input}'")
+
+# ✅ Gunakan ORM Django
+Product.objects.filter(name=user_input)
+```
+
+### ✅ **Gunakan Serializer Validation di DRF**
+Tambahkan validasi input pada serializer:
+```python
+from rest_framework import serializers
+from .models import Product
+
+class ProductSerializer(serializers.ModelSerializer):
+    name = serializers.CharField(max_length=255)
+    price = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0)
+
+    class Meta:
+        model = Product
+        fields = '__all__'
+```
+👉 **Hasil**: Mencegah data tidak valid masuk ke sistem dan mengurangi risiko serangan. Contoh pada aplikasi juga ada di serializers.py pada folder pt_backend.
+
+---
+
+## **🔑 Mencegah Cryptographic Failures**
+Hindari penyimpanan data sensitif dalam bentuk teks biasa.
+
+### ✅ **Solusi: Gunakan Django Password Hashing**
+Django secara otomatis menggunakan hashing yang aman:
+```python
+from django.contrib.auth.models import AbstractUser
+
+class CustomUser(AbstractUser):
+    pass
+
+user = CustomUser.objects.create(username='example_user')
+user.set_password('password123')  # Otomatis di-hash
+user.save()
+```
+👉 **Hasil**: Password aman meskipun database bocor. Pastikan untuk mengimplementasikan password hashing ketika mengerjakan fitur authentication.
+
+---
+
+## **⚙️ Mencegah Security Misconfiguration**
+Kesalahan konfigurasi bisa menyebabkan aplikasi rentan terhadap serangan.
+
+### ✅ **Solusi: Update `settings.py`**
+Di **settings.py**, pastikan:
+```python
+DEBUG = False  # Jangan gunakan DEBUG=True di produksi
+
+ALLOWED_HOSTS = ['yourdomain.com']  # Batasi akses hanya untuk domain tertentu
+
+SECURE_BROWSER_XSS_FILTER = True  # Mencegah XSS
+SECURE_CONTENT_TYPE_NOSNIFF = True  # Mencegah MIME-sniffing
+SECURE_SSL_REDIRECT = True  # Paksa penggunaan HTTPS
+SESSION_COOKIE_SECURE = True  # Hanya gunakan cookie pada HTTPS
+CSRF_COOKIE_SECURE = True  # Amankan CSRF cookie dengan HTTPS
+```
+👉 **Hasil**: Mencegah eksploitasi akibat konfigurasi yang salah.
+
+---
+
+## **🛠️ Menggunakan Alat Keamanan Otomatis**
+Kita dapat menggunakan alat untuk menguji dan memperkuat keamanan aplikasi:
+- **[OWASP ZAP](https://www.zaproxy.org/)** → Alat pentest otomatis untuk aplikasi web.
+- **[Bandit](https://github.com/PyCQA/bandit)** → Analisis keamanan kode Python.
+- **[SonarQube](https://www.sonarqube.org/)** → Alat untuk analisis kode sumber.
+
+Contoh menjalankan Bandit:
+```bash
+pip install bandit
+bandit -r my_project/
+```
+👉 **Hasil**: Mengidentifikasi potensi kerentanan dalam kode.
+
+---
+
+
+## **📚 Referensi Tambahan**
+- [OWASP Top 10](https://owasp.org/www-project-top-ten/)
+- [Dokumentasi Django Security](https://docs.djangoproject.com/en/stable/topics/security/)
+- [Django Rest Framework Security Guide](https://www.django-rest-framework.org/api-guide/authentication/)
+
+---
+
+Karena kita menggunakan Django dan DRF, maka sebagian besar dari aspek OWASP sudah dihandle oleh framework. Oleh karenanya, pastikan kita memanfaatkannya dengan sebaik mungkin agar proyek tetap aman dan lulus PPL dengan nilai A 🔥🔥🔥🔥
+
+
